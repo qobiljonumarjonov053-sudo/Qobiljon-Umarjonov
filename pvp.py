@@ -11,7 +11,7 @@ import secrets
 from urllib.parse import quote, urlencode
 from dataclasses import dataclass, field
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatType
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
@@ -171,13 +171,14 @@ async def invite_friend(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     share_url = "https://t.me/share/url?" + urlencode({"url": link, "text": share_text}, quote_via=quote)
     await q.edit_message_text(
         f"👥 <b>Do'stingizni taklif qiling!</b>\n\n"
-        f"1️⃣ Pastdagi <b>📤 Do'stga yuborish</b> tugmasini bosing\n"
-        f"2️⃣ Ro'yxatdan do'stingizni tanlang — taklif unga ketadi\n"
+        f"1️⃣ <b>📋 Havolani nusxalash</b> tugmasini bosing\n"
+        f"2️⃣ Do'stingiz bilan chatni oching va havolani joylang (Вставить / Paste)\n"
         f"3️⃣ Do'stingiz havolani bosishi bilan {GAMES[game]} boshlanadi 🎮\n\n"
-        f"Yoki havolaga bir marta bosing — nusxalanadi:\n<code>{link}</code>",
+        f"Havola:\n<code>{link}</code>",
         parse_mode="HTML",
         disable_web_page_preview=True,
         reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("📋 Havolani nusxalash", copy_text=CopyTextButton(link))],
             [InlineKeyboardButton("📤 Do'stga yuborish", url=share_url)],
             [InlineKeyboardButton("❌ Bekor qilish", callback_data="onx")],
         ]),
