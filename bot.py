@@ -21,6 +21,7 @@ from telegram.ext import (
 )
 
 import db
+import pvp
 from questions import QUESTIONS
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
@@ -49,8 +50,14 @@ def name_of(update: Update) -> str:
     return u.full_name or u.username or str(u.id)
 
 
+SOLO_WIN_DIAMONDS = 2
+
+
 def save(update: Update, points: int, won: bool) -> int:
-    return db.record(update.effective_user.id, name_of(update), points, won)
+    total = db.record(update.effective_user.id, name_of(update), points, won)
+    if won:
+        db.add_diamonds(update.effective_user.id, SOLO_WIN_DIAMONDS)
+    return total
 
 
 # ---------- Umumiy buyruqlar ----------
@@ -60,6 +67,9 @@ MENU = InlineKeyboardMarkup([
      InlineKeyboardButton("🧠 Viktorina", callback_data="menu:viktorina")],
     [InlineKeyboardButton("✊ Tosh-qaychi-qog'oz", callback_data="menu:tqq"),
      InlineKeyboardButton("🎲 Zar", callback_data="menu:zar")],
+    [InlineKeyboardButton("👥 Onlayn (do'st / raqib)", callback_data="menu:onlayn")],
+    [InlineKeyboardButton("💎 Olmoslar", callback_data="menu:olmos"),
+     InlineKeyboardButton("🎁 Bonus", callback_data="menu:bonus")],
     [InlineKeyboardButton("🏆 Reyting", callback_data="menu:top"),
      InlineKeyboardButton("👤 Profil", callback_data="menu:profil")],
 ])
@@ -70,13 +80,20 @@ HELP = (
     "/viktorina — 5 ta savol, har to'g'ri javob +2 ball\n"
     "/tqq — tosh-qaychi-qog'oz (g'alaba +3, durang +1)\n"
     "/zar — bot bilan zar tashlash (g'alaba +3)\n"
+    "👥 /onlayn — do'st yoki notanish raqib bilan o'ynash, 💎 tikib!\n"
+    "💎 /olmos — olmoslaringiz, 🎁 /bonus — kunlik sovg'a\n"
     "/top — eng yaxshi o'yinchilar\n"
     "/profil — sening natijalaring\n"
-    "/bekor — joriy o'yinni to'xtatish"
+    "/bekor — joriy o'yinni to'xtatish, /chiqish — onlayn o'yindan chiqish\n\n"
+    "Har g'alaba +2 💎 beradi."
 )
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    db.ensure(update.effective_user.id, name_of(update))
+    if context.args and context.args[0].startswith("join_"):
+        await pvp.join_by_code(update, context, context.args[0][5:])
+        return
     await update.effective_message.reply_text(
         f"Salom, {update.effective_user.first_name}! 👋\n\n{HELP}\n\nQaysi o'yinni o'ynaymiz?",
         parse_mode=ParseMode.HTML,
@@ -91,7 +108,7 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     had_guess = context.user_data.pop("guess", None)
     had_quiz = context.user_data.pop("quiz", None)
-    had = had_guess or had_quiz
+    had = had_guess or had_quiz or pvp.leave_queue(context, update.effective_user.id)
     await update.effective_message.reply_text(
         "O'yin to'xtatildi. 👌" if had else "Hozir faol o'yin yo'q.", reply_markup=MENU
     )
@@ -118,6 +135,7 @@ async def profil(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         f"👤 <b>{escape(p['name'])}</b>\n"
         f"⭐ Ball: <b>{p['points']}</b>\n"
+        f"💎 Olmos: <b>{p['diamonds']}</b>\n"
         f"🏅 O'rin: {p['rank']}\n"
         f"✅ G'alabalar: {p['wins']} / {p['games']} o'yin",
         parse_mode=ParseMode.HTML,
@@ -287,6 +305,9 @@ MENU_ACTIONS = {
     "zar": dice_game,
     "top": top,
     "profil": profil,
+    "onlayn": pvp.online_menu,
+    "olmos": pvp.balance,
+    "bonus": pvp.bonus,
 }
 
 
@@ -308,6 +329,10 @@ async def post_init(app: Application) -> None:
         BotCommand("viktorina", "Viktorina"),
         BotCommand("tqq", "Tosh-qaychi-qog'oz"),
         BotCommand("zar", "Zar tashlash"),
+        BotCommand("onlayn", "Do'st yoki raqib bilan o'ynash"),
+        BotCommand("olmos", "Mening olmoslarim"),
+        BotCommand("bonus", "Kunlik olmos bonusi"),
+        BotCommand("chiqish", "Onlayn o'yindan chiqish"),
         BotCommand("top", "Reyting"),
         BotCommand("profil", "Mening natijalarim"),
         BotCommand("bekor", "O'yinni to'xtatish"),
@@ -327,6 +352,7 @@ def build_app(token: str) -> Application:
     app.add_handler(CommandHandler("zar", dice_game))
     app.add_handler(CommandHandler("top", top))
     app.add_handler(CommandHandler("profil", profil))
+    pvp.register(app)
     app.add_handler(CallbackQueryHandler(menu_click, pattern=r"^menu:"))
     app.add_handler(CallbackQueryHandler(quiz_answer, pattern=r"^quiz:"))
     app.add_handler(CallbackQueryHandler(rps_answer, pattern=r"^rps:"))
