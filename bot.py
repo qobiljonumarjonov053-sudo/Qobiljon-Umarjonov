@@ -350,6 +350,14 @@ async def post_init(app: Application) -> None:
         BotCommand("profil", "Mening natijalarim"),
         BotCommand("bekor", "O'yinni to'xtatish"),
     ])
+    await app.bot.set_my_short_description("🎮 Mini-o'yinlar, do'stlar bilan onlayn o'yin va 💎 olmoslar!")
+    await app.bot.set_my_description(
+        "🎮 Gaminga — o'yinlar boti!\n\n"
+        "🔢 Son topish, 🧠 viktorina, ✊ tosh-qaychi-qog'oz, 🎲 zar\n"
+        "👥 Do'stlar yoki notanish raqiblar bilan onlayn o'yin\n"
+        "💎 Olmos yig'ing, 🏆 reytingda birinchi bo'ling!\n\n"
+        "Boshlash uchun START tugmasini bosing 👇"
+    )
     me = await app.bot.get_me()
     log.info("Gaminga ishga tushdi: @%s", me.username)
 

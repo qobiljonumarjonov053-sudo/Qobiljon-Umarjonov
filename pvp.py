@@ -8,6 +8,7 @@ import itertools
 import logging
 import random
 import secrets
+from urllib.parse import quote, urlencode
 from dataclasses import dataclass, field
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -165,11 +166,29 @@ async def invite_friend(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     _state(context)["invites"][code] = (q.from_user.id, game)
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=join_{code}"
+    inviter = q.from_user.first_name or "Do'stingiz"
+    share_text = f"🎮 {inviter} sizni Gaminga'da {GAMES[game]} o'yiniga chaqiryapti! Bosing va o'ynaymiz 👇"
+    share_url = "https://t.me/share/url?" + urlencode({"url": link, "text": share_text}, quote_via=quote)
     await q.edit_message_text(
-        f"👥 Do'stingizga shu havolani yuboring:\n\n{link}\n\n"
-        f"U havolani bosishi bilan {GAMES[game]} boshlanadi. Bekor qilish: /bekor",
+        f"👥 <b>Do'stingizni taklif qiling!</b>\n\n"
+        f"1️⃣ Pastdagi <b>📤 Do'stga yuborish</b> tugmasini bosing\n"
+        f"2️⃣ Ro'yxatdan do'stingizni tanlang — taklif unga ketadi\n"
+        f"3️⃣ Do'stingiz havolani bosishi bilan {GAMES[game]} boshlanadi 🎮\n\n"
+        f"Yoki havolaga bir marta bosing — nusxalanadi:\n<code>{link}</code>",
+        parse_mode="HTML",
         disable_web_page_preview=True,
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("📤 Do'stga yuborish", url=share_url)],
+            [InlineKeyboardButton("❌ Bekor qilish", callback_data="onx")],
+        ]),
     )
+
+
+async def cancel_invite(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    q = update.callback_query
+    await q.answer()
+    leave_queue(context, q.from_user.id)
+    await q.edit_message_text("Taklif bekor qilindi. Yana o'ynash: /onlayn")
 
 
 async def join_by_code(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str) -> None:
@@ -381,3 +400,4 @@ def register(app: Application) -> None:
     app.add_handler(CallbackQueryHandler(random_opponent, pattern=r"^onr:"))
     app.add_handler(CallbackQueryHandler(invite_friend, pattern=r"^oni:"))
     app.add_handler(CallbackQueryHandler(move, pattern=r"^mv:"))
+    app.add_handler(CallbackQueryHandler(cancel_invite, pattern=r"^onx$"))
