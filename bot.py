@@ -21,6 +21,7 @@ from telegram.ext import (
 )
 
 import db
+import phrases
 import pvp
 from questions import QUESTIONS
 
@@ -51,6 +52,12 @@ def name_of(update: Update) -> str:
 
 
 SOLO_WIN_DIAMONDS = 2
+
+
+def cheer(update: Update, outcome: str) -> str:
+    """O'yin oxiridagi chiroyli so'z: outcome = win | lose | draw."""
+    first = update.effective_user.first_name or name_of(update)
+    return "\n\n" + getattr(phrases, outcome)(first)
 
 
 def save(update: Update, points: int, won: bool) -> int:
@@ -172,14 +179,14 @@ async def guess_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         total = save(update, pts, won=True)
         del context.user_data["guess"]
         await update.effective_message.reply_text(
-            f"🎉 Topding! Son {n} edi. {game['tries']}-urinishda!\n+{pts} ball (jami {total}).",
+            f"🎉 Topding! Son {n} edi. {game['tries']}-urinishda!\n+{pts} ball (jami {total})." + cheer(update, "win"),
             reply_markup=MENU,
         )
     elif left == 0:
         save(update, 0, won=False)
         del context.user_data["guess"]
         await update.effective_message.reply_text(
-            f"😔 Urinishlar tugadi. Men {game['number']} ni o'ylagandim.\nYana o'ynaysizmi? /son",
+            f"😔 Urinishlar tugadi. Men {game['number']} ni o'ylagandim.\nYana o'ynaysizmi? /son" + cheer(update, "lose"),
             reply_markup=MENU,
         )
     else:
@@ -236,9 +243,11 @@ async def quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     correct, total_q = quiz["correct"], len(quiz["order"])
     del context.user_data["quiz"]
     pts = correct * 2
-    total = save(update, pts, won=correct > total_q // 2)
+    won = correct > total_q // 2
+    total = save(update, pts, won=won)
     await query.message.reply_text(
-        f"🏁 Viktorina tugadi! {correct}/{total_q} to'g'ri.\n+{pts} ball (jami {total}).",
+        f"🏁 Viktorina tugadi! {correct}/{total_q} to'g'ri.\n+{pts} ball (jami {total})."
+        + cheer(update, "win" if won else "lose"),
         reply_markup=MENU,
     )
 
@@ -271,7 +280,8 @@ async def rps_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     total = save(update, pts, won)
     await query.answer()
     await query.edit_message_text(
-        f"Sen: {RPS[mine]}\nMen: {RPS[bot]}\n\n{result} +{pts} ball (jami {total})",
+        f"Sen: {RPS[mine]}\nMen: {RPS[bot]}\n\n{result} +{pts} ball (jami {total})"
+        + cheer(update, "win" if won else "draw" if pts == 1 else "lose"),
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔁 Yana", callback_data="menu:tqq")]]),
     )
 
@@ -293,7 +303,10 @@ async def dice_game(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     else:
         result, pts, won = "😈 Men yutdim!", 0, False
     total = save(update, pts, won)
-    await msg.reply_text(f"Sen: {you}, men: {me}\n{result} +{pts} ball (jami {total})", reply_markup=MENU)
+    await msg.reply_text(f"Sen: {you}, men: {me}\n{result} +{pts} ball (jami {total})"
+        + cheer(update, "win" if won else "draw" if pts == 1 else "lose"),
+        reply_markup=MENU,
+    )
 
 
 # ---------- Menyu tugmalari ----------

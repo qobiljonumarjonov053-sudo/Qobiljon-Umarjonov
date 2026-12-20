@@ -15,6 +15,7 @@ from telegram.constants import ChatType
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 import db
+import phrases
 
 log = logging.getLogger("gaminga.pvp")
 
@@ -316,18 +317,20 @@ async def finish(context, m: Match, winner: int | None, reason: str = "") -> Non
     if winner is None:
         for uid in m.players:
             bal = db.add_diamonds(uid, STAKE)
-            await context.bot.send_message(uid, f"{reason}\nSizda: {bal} 💎", reply_markup=again)
+            await context.bot.send_message(uid, f"{reason}\nSizda: {bal} 💎\n\n{phrases.draw(m.names[uid])}", reply_markup=again)
         return
     loser = m.other(winner)
     bal = db.add_diamonds(winner, STAKE * 2)
     db.record(winner, m.names[winner], WIN_POINTS, won=True)
     db.record(loser, m.names[loser], 0, won=False)
     await context.bot.send_message(
-        winner, f"{reason}\n🏆 Siz g'olib! +{STAKE * 2} 💎, +{WIN_POINTS} ball. Sizda: {bal} 💎".strip(),
+        winner, f"{reason}\n🏆 Siz g'olib! +{STAKE * 2} 💎, +{WIN_POINTS} ball. Sizda: {bal} 💎".strip()
+        + f"\n\n{phrases.win(m.names[winner])}",
         reply_markup=again,
     )
     await context.bot.send_message(
-        loser, f"{reason}\n😔 {_esc(m.names[winner])} yutdi. Keyingi safar omad! Sizda: {db.diamonds(loser)} 💎".strip(),
+        loser, f"{reason}\n😔 {m.names[winner]} yutdi. Sizda: {db.diamonds(loser)} 💎".strip()
+        + f"\n\n{phrases.lose(m.names[loser])}",
         reply_markup=again,
     )
 
